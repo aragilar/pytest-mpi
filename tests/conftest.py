@@ -5,7 +5,7 @@ import py
 import pytest
 
 log = getLogger(__name__)
-MPI_ARGS = ("mpirun", "-n")
+MPI_ARGS = ("mpiexec" if sys.platform == "win32" else "mpirun", "-n")
 PYTEST_ARGS = (sys.executable, "-mpytest")
 
 
@@ -67,7 +67,10 @@ class MPITestdir(object):
         p = py.path.local.make_numbered_dir(
             prefix="runpytest-", keep=None, rootdir=self._testdir.tmpdir
         )
-        args = ("--basetemp=%s" % p,) + args
+        # Each Windows rank needs its own pytest base directory; pytest clears
+        # an explicitly supplied --basetemp at session startup.
+        if sys.platform != "win32":
+            args = ("--basetemp=%s" % p,) + args
         plugins = [x for x in self._testdir.plugins if isinstance(x, str)]
         if plugins:
             args = ("-p", plugins[0]) + args
@@ -87,7 +90,8 @@ class MPITestdir(object):
             prefix="runpytest-", keep=None,
             rootdir=_to_py_path(self._pytester.path)
         ))
-        args = ("--basetemp=%s" % p,) + args
+        if sys.platform != "win32":
+            args = ("--basetemp=%s" % p,) + args
         plugins = [x for x in self._pytester.plugins if isinstance(x, str)]
         if plugins:
             args = ("-p", plugins[0]) + args
